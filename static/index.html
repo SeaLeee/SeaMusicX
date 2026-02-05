@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SeaMusic - 五线谱识别与音乐生成</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary-color: #8b5cf6;
+            --background-color: #0f172a;
+            --surface-color: #1e293b;
+            --surface-light: #334155;
+            --text-color: #f1f5f9;
+            --text-muted: #94a3b8;
+            --success-color: #10b981;
+            --error-color: #ef4444;
+            --border-radius: 12px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--background-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            border-radius: var(--border-radius);
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--surface-color);
+            border-radius: var(--border-radius);
+            padding: 25px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        .card h2 {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Upload Area */
+        .upload-area {
+            border: 2px dashed var(--surface-light);
+            border-radius: var(--border-radius);
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover,
+        .upload-area.dragover {
+            border-color: var(--primary-color);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .upload-area .icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        .upload-area p {
+            color: var(--text-muted);
+        }
+
+        .upload-area input[type="file"] {
+            display: none;
+        }
+
+        /* Preview */
+        .preview-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .preview-container.show {
+            display: block;
+        }
+
+        .preview-container img {
+            max-width: 100%;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        select, input[type="number"] {
+            width: 100%;
+            padding: 12px 15px;
+            background: var(--surface-light);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            color: var(--text-color);
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        select:focus, input[type="number"]:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 28px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: var(--surface-light);
+            color: var(--text-color);
+        }
+
+        .btn-secondary:hover {
+            background: #475569;
+        }
+
+        /* Results */
+        .results-section {
+            display: none;
+        }
+
+        .results-section.show {
+            display: block;
+        }
+
+        .result-card {
+            background: var(--surface-light);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .result-card h3 {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Audio Player */
+        .audio-player {
+            width: 100%;
+            margin: 15px 0;
+        }
+
+        audio {
+            width: 100%;
+            border-radius: 8px;
+        }
+
+        /* Download Buttons */
+        .download-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .download-btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 10px 15px;
+            background: var(--surface-color);
+            border: 1px solid var(--surface-light);
+            border-radius: 6px;
+            color: var(--text-color);
+            text-decoration: none;
+            text-align: center;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .download-btn:hover {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        /* Notes List */
+        .notes-list {
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 10px;
+            background: var(--surface-color);
+            border-radius: 8px;
+        }
+
+        .note-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: var(--surface-light);
+            border-radius: 6px;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .note-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .note-name {
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        /* Visualization */
+        .visualization-container {
+            margin-top: 15px;
+        }
+
+        .visualization-container img {
+            max-width: 100%;
+            border-radius: 8px;
+            border: 1px solid var(--surface-light);
+        }
+
+        /* Loading */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid var(--surface-light);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Error */
+        .error-message {
+            display: none;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--error-color);
+            border-radius: 8px;
+            padding: 15px;
+            color: var(--error-color);
+            margin-top: 15px;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        /* Success */
+        .success-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success-color);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 30px;
+            margin-top: 40px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        footer a {
+            color: var(--primary-color);
+            text-decoration: none;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--surface-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--surface-light);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎵 SeaMusic</h1>
+            <p>上传五线谱图片，自动识别并生成可播放的音乐</p>
+        </header>
+
+        <div class="main-grid">
+            <!-- Left Column: Upload & Settings -->
+            <div class="left-column">
+                <div class="card">
+                    <h2>📤 上传五线谱</h2>
+                    
+                    <div class="upload-area" id="uploadArea">
+                        <div class="icon">🎼</div>
+                        <p><strong>点击上传</strong> 或拖拽图片到此处</p>
+                        <p style="font-size: 0.85rem; margin-top: 10px;">支持 PNG, JPG, JPEG, GIF, BMP, WebP</p>
+                        <input type="file" id="fileInput" accept="image/*">
+                    </div>
+
+                    <div class="preview-container" id="previewContainer">
+                        <img id="previewImage" alt="预览">
+                        <button class="btn btn-secondary" onclick="clearUpload()">🗑️ 清除图片</button>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 20px;">
+                        <label>⚙️ 生成设置</label>
+                        <div class="form-row">
+                            <div>
+                                <label style="font-size: 0.9rem; color: var(--text-muted);">速度 (BPM)</label>
+                                <input type="number" id="tempoInput" value="120" min="40" max="240">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.9rem; color: var(--text-muted);">乐器</label>
+                                <select id="instrumentSelect">
+                                    <option value="piano">🎹 钢琴</option>
+                                    <option value="nylon_guitar">🎸 尼龙吉他</option>
+                                    <option value="violin">🎻 小提琴</option>
+                                    <option value="flute">🎶 长笛</option>
+                                    <option value="celesta">✨ 钢片琴</option>
+                                    <option value="music_box">🎁 音乐盒</option>
+                                    <option value="vibraphone">🔔 颤音琴</option>
+                                    <option value="marimba">🥁 马林巴</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary" id="recognizeBtn" onclick="recognizeMusic()">
+                        🔍 识别并生成音乐
+                    </button>
+
+                    <div class="error-message" id="errorMessage"></div>
+                </div>
+            </div>
+
+            <!-- Right Column: Results -->
+            <div class="right-column">
+                <div class="card">
+                    <h2>🎧 识别结果</h2>
+
+                    <div class="loading" id="loadingIndicator">
+                        <div class="spinner"></div>
+                        <p>正在识别五线谱并生成音乐...</p>
+                    </div>
+
+                    <div class="results-section" id="resultsSection">
+                        <div class="result-card">
+                            <h3>🔊 在线播放</h3>
+                            <div class="audio-player">
+                                <audio id="audioPlayer" controls>
+                                    您的浏览器不支持音频播放
+                                </audio>
+                            </div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3>
+                                📥 下载文件
+                                <span class="success-badge" id="noteCount">0 个音符</span>
+                            </h3>
+                            <div class="download-buttons" id="downloadButtons">
+                                <!-- Download buttons will be added here -->
+                            </div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3>🎵 简谱 (调试信息)</h3>
+                            <div class="jianpu-container" id="jianpuContainer">
+                                <div class="jianpu-text" id="jianpuText" style="font-family: monospace; font-size: 1.2rem; padding: 15px; background: var(--surface-light); border-radius: 8px; margin-bottom: 10px; white-space: pre-wrap; word-break: break-all;"></div>
+                                <div class="jianpu-detail" id="jianpuDetail" style="font-size: 0.85rem; color: var(--text-muted); max-height: 200px; overflow-y: auto;"></div>
+                            </div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3>🎵 识别的音符</h3>
+                            <div class="notes-list" id="notesList">
+                                <!-- Notes will be listed here -->
+                            </div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3>👁️ 识别可视化</h3>
+                            <div class="visualization-container">
+                                <img id="visualizationImage" alt="识别可视化">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="emptyState" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                        <div style="font-size: 3rem; margin-bottom: 15px;">🎼</div>
+                        <p>上传五线谱图片开始识别</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>SeaMusic - 五线谱识别与音乐生成</p>
+            <p style="margin-top: 5px;">基于计算机视觉和音乐合成技术</p>
+        </footer>
+    </div>
+
+    <script>
+        // Elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewImage = document.getElementById('previewImage');
+        const recognizeBtn = document.getElementById('recognizeBtn');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const resultsSection = document.getElementById('resultsSection');
+        const emptyState = document.getElementById('emptyState');
+        const errorMessage = document.getElementById('errorMessage');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const downloadButtons = document.getElementById('downloadButtons');
+        const notesList = document.getElementById('notesList');
+        const noteCount = document.getElementById('noteCount');
+        const visualizationImage = document.getElementById('visualizationImage');
+
+        let currentFile = null;
+
+        // Upload Area Events
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showError('请上传图片文件');
+                return;
+            }
+
+            currentFile = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewContainer.classList.add('show');
+                uploadArea.style.display = 'none';
+                hideError();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearUpload() {
+            currentFile = null;
+            previewImage.src = '';
+            previewContainer.classList.remove('show');
+            uploadArea.style.display = 'block';
+            fileInput.value = '';
+            hideResults();
+        }
+
+        async function recognizeMusic() {
+            if (!currentFile) {
+                showError('请先上传五线谱图片');
+                return;
+            }
+
+            // Show loading
+            recognizeBtn.disabled = true;
+            loadingIndicator.classList.add('show');
+            emptyState.style.display = 'none';
+            resultsSection.classList.remove('show');
+            hideError();
+
+            try {
+                const formData = new FormData();
+                formData.append('file', currentFile);
+                formData.append('tempo', document.getElementById('tempoInput').value);
+                formData.append('instrument', document.getElementById('instrumentSelect').value);
+                formData.append('format', 'both');
+
+                const response = await fetch('/api/recognize', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || '识别失败');
+                }
+
+                displayResults(data);
+            } catch (error) {
+                showError(error.message);
+                emptyState.style.display = 'block';
+            } finally {
+                recognizeBtn.disabled = false;
+                loadingIndicator.classList.remove('show');
+            }
+        }
+
+        function displayResults(data) {
+            // Update note count
+            noteCount.textContent = `${data.total_notes} 个音符`;
+
+            // Set audio source
+            if (data.files.wav) {
+                audioPlayer.src = data.files.wav;
+            }
+
+            // Set visualization
+            if (data.files.visualization) {
+                visualizationImage.src = data.files.visualization;
+            }
+
+            // Create download buttons
+            downloadButtons.innerHTML = '';
+            if (data.files.wav) {
+                const wavBtn = document.createElement('a');
+                wavBtn.href = data.files.wav + '?download=true';
+                wavBtn.className = 'download-btn';
+                wavBtn.innerHTML = '🔊 WAV 音频';
+                downloadButtons.appendChild(wavBtn);
+            }
+            if (data.files.midi) {
+                const midiBtn = document.createElement('a');
+                midiBtn.href = data.files.midi + '?download=true';
+                midiBtn.className = 'download-btn';
+                midiBtn.innerHTML = '🎹 MIDI 文件';
+                downloadButtons.appendChild(midiBtn);
+            }
+            if (data.files.visualization) {
+                const visBtn = document.createElement('a');
+                visBtn.href = data.files.visualization + '?download=true';
+                visBtn.className = 'download-btn';
+                visBtn.innerHTML = '🖼️ 可视化图片';
+                downloadButtons.appendChild(visBtn);
+            }
+
+            // Display notes list
+            notesList.innerHTML = '';
+            
+            // Display Jianpu (简谱)
+            const jianpuText = document.getElementById('jianpuText');
+            const jianpuDetail = document.getElementById('jianpuDetail');
+            if (data.jianpu) {
+                jianpuText.textContent = data.jianpu.text || '(无简谱)';
+                if (data.jianpu.detail && data.jianpu.detail.length > 0) {
+                    jianpuDetail.innerHTML = data.jianpu.detail.map((d, i) => 
+                        `<div style="margin: 5px 0; padding: 5px; background: var(--surface-color); border-radius: 4px;">
+                            #${i+1}: ${d.note} (MIDI:${d.pitch}) → 简谱:${d.jianpu} | 时值:${d.duration}拍 (${d.duration_name})
+                        </div>`
+                    ).join('');
+                }
+            }
+            
+            if (data.notes && data.notes.length > 0) {
+                data.notes.forEach((note, index) => {
+                    const noteItem = document.createElement('div');
+                    noteItem.className = 'note-item';
+                    noteItem.innerHTML = `
+                        <span>#${index + 1} <span class="note-name">${note.note_name}</span></span>
+                        <span>时值: ${note.duration}拍</span>
+                    `;
+                    notesList.appendChild(noteItem);
+                });
+            } else {
+                notesList.innerHTML = '<p style="text-align: center; color: var(--text-muted);">未识别到音符</p>';
+            }
+
+            // Show results
+            resultsSection.classList.add('show');
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add('show');
+        }
+
+        function hideError() {
+            errorMessage.classList.remove('show');
+        }
+
+        function hideResults() {
+            resultsSection.classList.remove('show');
+            emptyState.style.display = 'block';
+        }
+
+        // Load instruments from API (optional enhancement)
+        async function loadInstruments() {
+            try {
+                const response = await fetch('/api/instruments');
+                const data = await response.json();
+                // Could update the select options here
+            } catch (error) {
+                console.log('Using default instruments');
+            }
+        }
+
+        // Initialize
+        loadInstruments();
+    </script>
+</body>
+</html>
